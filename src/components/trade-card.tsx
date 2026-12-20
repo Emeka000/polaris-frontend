@@ -11,12 +11,9 @@ import { Input } from '@/components/ui/input';
 import { ResultReveal } from '@/components/result-reveal';
 import { stroopsToXlm, xlmToStroops, shortAddress, isPollableStatus, RESOLUTION_POLL_MS } from '@/lib/format';
 import { redeemableValue, type MarketStatus } from '@/lib/portfolio';
-import { estimateBuyOut, withSlippageTolerance } from '@/lib/amm';
+import { buyQuote } from '@/lib/amm';
 import { useNextRound } from '@/lib/use-next-round';
 import { invalidateAfterTrade, qk } from '@/lib/query-keys';
-
-/** 2% — how much worse a fill is allowed to be than the quote at click-time before the trade reverts instead of silently eating the difference. */
-const SLIPPAGE_TOLERANCE_BPS = 200;
 
 /**
  * Emit a lifecycle event to the host page when this widget is embedded in an
@@ -211,13 +208,10 @@ export function TradeCard({
     try {
       const stroops = xlmToStroops(amount);
       if (stroops <= 0n) return null;
-      const bonus = estimateBuyOut(side, stroops, BigInt(state.poolYes), BigInt(state.poolNo), fee.feeBps);
-      const estimate = stroops + bonus;
-      const minSharesOut = withSlippageTolerance(estimate, SLIPPAGE_TOLERANCE_BPS);
+      const quote = buyQuote(side, stroops, state, fee.feeBps);
       return {
-        payout: stroopsToXlm(estimate.toString()),
-        minSharesOut,
-        minReceived: stroopsToXlm(minSharesOut.toString()),
+        payout: stroopsToXlm(quote.sharesOut.toString()),
+        minReceived: stroopsToXlm(quote.minReceived.toString()),
       };
     } catch {
       return null;
@@ -289,8 +283,7 @@ export function TradeCard({
       }
 
       const stroops = xlmToStroops(amount);
-      const estimate = estimateBuyOut(side, stroops, BigInt(state.poolYes), BigInt(state.poolNo), fee.feeBps);
-      const minSharesOut = withSlippageTolerance(estimate, SLIPPAGE_TOLERANCE_BPS);
+      const { minSharesOut } = buyQuote(side, stroops, state, fee.feeBps);
       const { txHash } = await callAsWallet(activeWallet, marketId, 'buy', {
         prediction: side,
         collateral_amount: stroops.toString(),
@@ -376,8 +369,12 @@ export function TradeCard({
             <div className="rounded-lg bg-[var(--surface-2)] px-3 py-2.5 text-sm">
               {payoutPreview ? (
                 <>
-                  You get <span className="font-semibold">{payoutPreview} XLM</span> if {side.toUpperCase()}{' '}
-                  wins <span className="text-[var(--faint)]">(you stake {amount || '0'} XLM)</span>
+                  You get <span className="font-semibold">{payoutPreview.payout} XLM</span> if{' '}
+                  {side.toUpperCase()} wins{' '}
+                  <span className="text-[var(--faint)]">(you stake {amount || '0'} XLM)</span>
+                  <div className="mt-1 text-xs text-[var(--faint)]">
+                    At least {payoutPreview.minReceived} XLM if the price moves before your trade lands
+                  </div>
                 </>
               ) : (
                 <span className="text-[var(--faint)]">Enter an amount to see your payout</span>

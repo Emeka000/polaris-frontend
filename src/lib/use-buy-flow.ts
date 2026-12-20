@@ -6,11 +6,11 @@ import { messageFromApiError } from '@/lib/api';
 import { useWallet } from '@/lib/wallet-provider';
 import { callAsWallet } from '@/lib/freighter-wallet';
 import { stroopsToXlm, xlmToStroops } from '@/lib/format';
-import { estimateBuyOut, withSlippageTolerance } from '@/lib/amm';
+import { buyQuote, SLIPPAGE_TOLERANCE_BPS } from '@/lib/amm';
 import { qk } from '@/lib/query-keys';
 
-/** 2% — how much worse a fill is allowed to be than the quote at click-time before the trade reverts instead of silently eating the difference. */
-export const SLIPPAGE_TOLERANCE_BPS = 200;
+/** Re-exported for callers that imported it from here; the value lives with `buyQuote` in `amm.ts`. */
+export { SLIPPAGE_TOLERANCE_BPS };
 
 /** Minimal shape of the market state the buy flow needs to quote a fill. */
 export type BuyFlowState = { poolYes: string; poolNo: string };
@@ -51,29 +51,22 @@ export function useBuyFlow({
   const [txResult, setTxResult] = useState<string | null>(null);
   const [txError, setTxError] = useState<string | null>(null);
 
-  const preview = useMemo(() => {
+  const quote = useMemo(() => {
     if (!state || !fee) return null;
     try {
       const stroops = xlmToStroops(amount);
       if (stroops <= 0n) return null;
-      const bonus = estimateBuyOut(side, stroops, BigInt(state.poolYes), BigInt(state.poolNo), fee.feeBps);
-      return stroopsToXlm((stroops + bonus).toString());
+      return buyQuote(side, stroops, state, fee.feeBps);
     } catch {
       return null;
     }
   }, [amount, side, state, fee]);
 
-  const minSharesOut = useMemo(() => {
-    if (!state || !fee) return null;
-    try {
-      const stroops = xlmToStroops(amount);
-      if (stroops <= 0n) return null;
-      const estimate = estimateBuyOut(side, stroops, BigInt(state.poolYes), BigInt(state.poolNo), fee.feeBps);
-      return withSlippageTolerance(estimate, SLIPPAGE_TOLERANCE_BPS);
-    } catch {
-      return null;
-    }
-  }, [amount, side, state, fee]);
+  const preview = quote ? stroopsToXlm(quote.sharesOut.toString()) : null;
+  /** The `min_shares_out` floor `buy()` submits (swap leg only, see `amm.ts`). */
+  const minSharesOut = quote?.minSharesOut ?? null;
+  /** Least total shares the buy can return without reverting: the "minimum received" to display. */
+  const minReceived = quote ? stroopsToXlm(quote.minReceived.toString()) : null;
 
   async function buy(): Promise<string | null> {
     if (!state || !fee) return null;
@@ -94,8 +87,7 @@ export function useBuyFlow({
     setBusy(true);
     try {
       const stroops = xlmToStroops(amount);
-      const estimate = estimateBuyOut(side, stroops, BigInt(state.poolYes), BigInt(state.poolNo), fee.feeBps);
-      const floor = withSlippageTolerance(estimate, SLIPPAGE_TOLERANCE_BPS);
+      const { minSharesOut: floor } = buyQuote(side, stroops, state, fee.feeBps);
       const { txHash } = await callAsWallet(activeWallet, contractId, kind, {
         prediction: side,
         collateral_amount: stroops.toString(),
@@ -129,6 +121,7 @@ export function useBuyFlow({
     txError,
     preview,
     minSharesOut,
+    minReceived,
     buy,
   };
 }
