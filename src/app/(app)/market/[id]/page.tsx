@@ -37,6 +37,26 @@ export default function MarketDetailPage({ params }: { params: Promise<{ id: str
     refetchInterval: (query) => (isPollableStatus(query.state.data?.status) ? RESOLUTION_POLL_MS : false),
     ...liveQueryOptions,
   });
+  // Validate the untrusted `rolloverFrom` param: only honor it when it names a
+  // market the backend tracks, on the same feed, already terminal, and created
+  // before this one — the relationship `useNextRound` defines. Otherwise the
+  // redeem in TradeCard.handleTrade would target an arbitrary contract.
+  const { data: rolloverCandidate } = useQuery({
+    queryKey: qk.market.detail(rolloverFrom),
+    queryFn: () => api.getMarket(rolloverFrom!),
+    enabled: !!rolloverFrom,
+    retry: false,
+  });
+  const validRolloverFrom =
+    rolloverFrom &&
+    rolloverCandidate &&
+    market &&
+    rolloverCandidate.feedId === market.feedId &&
+    !isPollableStatus(rolloverCandidate.status) &&
+    rolloverCandidate.status !== 'pending' &&
+    new Date(rolloverCandidate.createdAt).getTime() < new Date(market.createdAt).getTime()
+      ? rolloverFrom
+      : undefined;
   const { data: price } = useQuery({
     queryKey: qk.market.price(id),
     queryFn: () => api.getPrice(id),

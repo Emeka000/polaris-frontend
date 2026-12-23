@@ -38,6 +38,8 @@ export const qk = {
     perpetualRow: (id: Id, address: Id) => ['portfolio-perpetual-row', id, address] as const,
   },
   admin: {
+    /** Prefix matching every admin query, for dropping them all on sign-out. */
+    all: () => ['admin'] as const,
     overview: (key: string) => ['admin', 'overview', key] as const,
     feeRevenue: (key: string) => ['admin', 'fee-revenue', key] as const,
     treasury: (key: string) => ['admin', 'treasury', key] as const,

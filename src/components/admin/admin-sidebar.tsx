@@ -92,7 +92,7 @@ export function AdminSidebar() {
             FOCUS_RING,
           )}
         >
-          Lock dashboard
+          Sign out
         </button>
       </div>
     </nav>
