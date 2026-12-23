@@ -106,18 +106,21 @@ export function PerpetualTradeCard({
 
   // Preflight: never open a signing prompt for an amount the wallet can't
   // cover. Freighter wallets also need headroom for their own network fee,
-  // so reserve a small buffer on top of the trade amount.
+  // so reserve a small buffer on top of the trade amount. `walletKind` is
+  // read out first so the memo depends on a plain value: the React Compiler
+  // can't preserve a manual dependency on `wallet?.kind` (#294).
+  const walletKind = wallet?.kind;
   const insufficientBalance = useMemo(() => {
     if (!balance) return false;
     try {
       const stroops = xlmToStroops(amount);
       if (stroops <= 0n) return false;
-      const reserve = feeReserveFor(wallet?.kind);
+      const reserve = feeReserveFor(walletKind);
       return stroops + reserve > BigInt(balance.balanceStroops);
     } catch {
       return false;
     }
-  }, [amount, balance, wallet?.kind]);
+  }, [amount, balance, walletKind]);
 
   if (!perpetual) {
     return (

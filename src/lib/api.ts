@@ -217,6 +217,7 @@ export interface OnChainMarket {
   initialLiquidity: string;
 }
 
+/** `polaris-perpetual` — continuous trading, no strike/expiry/settle; tracks a price feed for checkpoints. */
 export interface WatchedPerpetual {
   contractId: string;
   feedId: number;
@@ -240,62 +241,71 @@ export interface OnChainPerpetual {
   poolYes: string;
   poolNo: string;
   totalSupply: string;
+  /** `0`/`"0"` until a `record_price_checkpoint` call has ever succeeded — purely informational. */
   lastPriceCents: string;
   lastPriceAt: string;
 }
 
 export interface AdminOverview {
-  marketsByStatus: Record<string, number>;
-  perpetualsByStatus: Record<string, number>;
   totalMarkets: number;
+  marketsByStatus: Record<string, number>;
   totalPerpetuals: number;
-  totalVolumeCents?: string;
-  totalFeesCents?: string;
+  perpetualsByStatus: Record<string, number>;
+  vaultBalanceStroops: string | null;
+  totalWalletActions: number;
+  settlementChecksByOutcome: { ok: number; skipped: number; failed: number };
 }
 
 export interface AdminFeeRevenue {
-  totalFeesCents: string;
-  feesByMarket?: Array<{ contractId: string; feesCents: string }>;
-  feesByPerpetual?: Array<{ contractId: string; feesCents: string }>;
+  totalStroops: string;
+  byMarket: { contractId: string; stroops: string }[];
+  sampleSize: number;
 }
 
-export interface AdminTreasury {
-  treasuryAddress: string;
-  balanceStroops: string;
-  recentWithdrawals: Array<{
-    id: string;
-    amountStroops: string;
-    destination: string;
-    txHash?: string;
-    createdAt: number;
-  }>;
+export interface VaultFlow {
+  id: number;
+  vault_contract_id: string;
+  amount_stroops: string;
+  market_contract_id: string;
+  tx_hash: string;
+  created_at: number;
 }
+
+export type AdminTreasury =
+  | { configured: false }
+  | {
+      configured: true;
+      vaultContract: string;
+      balanceStroops: string;
+      totalDepositedStroops: string;
+      recentWithdrawals: VaultFlow[];
+    };
 
 export interface AdminWallets {
-  wallets: Array<{
-    address: string;
-    balanceStroops: string;
-    kind?: 'freighter' | 'email';
-    createdAt?: number;
-  }>;
+  passkeyAddressesSeen: string[];
+  emailWallets: { email: string; address: string; createdAt: number }[];
 }
 
 export interface AdminNetwork {
-  network: string;
-  rpcUrl: string;
-  horizonUrl?: string;
-  latestLedger?: number;
+  status: string;
+  latestLedger: number;
+  oldestLedger: number;
+  ledgerRetentionWindow: number;
+  oraclePublicKey: string;
+  deployerPublicKey: string;
+  contracts: Record<string, string | undefined>;
+  wasmHashes: Record<string, string | undefined>;
 }
 
 export interface SettlementCheck {
-  id: string;
+  id: number;
   market_contract_id: string;
-  created_at: number;
+  lazer_price_cents: string | null;
+  hermes_price_cents: string | null;
+  divergence_bps: number | null;
   outcome: 'ok' | 'skipped' | 'failed';
-  reason?: string;
-  lazer_price_cents?: string;
-  hermes_price_cents?: string;
-  divergence_bps?: number;
+  reason: string | null;
+  created_at: number;
 }
 
 export const api = {
