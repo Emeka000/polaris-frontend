@@ -10,7 +10,7 @@ import { Card, CardBody } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AuthControls } from '@/components/auth-controls';
-import { centsToUsd } from '@/lib/format';
+import { marketQuestion } from '@/lib/format';
 import { didWin, markToMarket, redeemableValue, type MarketStatus } from '@/lib/portfolio';
 import { qk } from '@/lib/query-keys';
 
@@ -92,7 +92,7 @@ function PositionRow({ contractId }: { contractId: string }) {
         )}
         <CardBody className="flex items-center justify-between">
           <div>
-            <div className="text-sm font-semibold">Will XLM be ≥ {centsToUsd(market.strikePriceCents)}?</div>
+            <div className="text-sm font-semibold">{marketQuestion(market)}</div>
             <div className="mt-1 text-xs text-[var(--muted)]">
               {formatStroops(pos.yes)} YES / {formatStroops(pos.no)} NO
             </div>

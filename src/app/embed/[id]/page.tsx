@@ -13,6 +13,7 @@ import { AuthControls } from '@/components/auth-controls';
 import { ResultReveal } from '@/components/result-reveal';
 import {
   centsToUsd,
+  marketQuestion,
   statusLabel,
   stroopsToXlm,
   xlmToStroops,
@@ -217,7 +218,7 @@ export default function EmbedMarketPage({ params }: { params: Promise<{ id: stri
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-base font-semibold leading-snug">XLM ≥ {centsToUsd(market.strikePriceCents)}?</h1>
+            <h1 className="text-base font-semibold leading-snug">{marketQuestion(market)}</h1>
             <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
               <span>{statusLabel(market.status)}</span>
             </div>

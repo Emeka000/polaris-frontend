@@ -13,6 +13,7 @@ import { EmbedCodeButton } from '@/components/embed-code-button';
 import { TradeCard } from '@/components/trade-card';
 import {
   centsToUsd,
+  marketQuestion,
   statusLabel,
   isPollableStatus,
   RESOLUTION_POLL_MS,
@@ -93,9 +94,7 @@ export default function MarketDetailPage({ params }: { params: Promise<{ id: str
         <span className="text-xs font-semibold uppercase tracking-wide text-[var(--faint)]">XLM/USD</span>
         <Badge>{statusLabel(market.status)}</Badge>
       </div>
-      <h1 className="mb-3 text-2xl font-bold">
-        Will XLM be ≥ {centsToUsd(market.strikePriceCents)} by expiry?
-      </h1>
+      <h1 className="mb-3 text-2xl font-bold">{marketQuestion(market)}</h1>
 
       <div className="mb-4 text-sm text-[var(--muted)]">
         {nowCents != null ? (
