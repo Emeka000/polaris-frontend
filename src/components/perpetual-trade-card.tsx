@@ -10,10 +10,11 @@ import { callAsWallet } from '@/lib/freighter-wallet';
 import { Card, CardBody } from '@/components/ui/card';
 import { AmountInput } from '@/components/amount-input';
 import { Button } from '@/components/ui/button';
-import { xlmToStroops, shortAddress } from '@/lib/format';
+import { stroopsToXlm, xlmToStroops, shortAddress } from '@/lib/format';
 import { redeemableValue } from '@/lib/portfolio';
 import { estimateBuyOut, withSlippageTolerance } from '@/lib/amm';
 import { invalidateAfterTrade, qk } from '@/lib/query-keys';
+import { feeReserveFor } from '@/lib/wallet-reserve';
 
 /** Same floor as `TradeCard` — see its doc comment. */
 const SLIPPAGE_TOLERANCE_BPS = 200;
@@ -111,7 +112,7 @@ export function PerpetualTradeCard({
     try {
       const stroops = xlmToStroops(amount);
       if (stroops <= 0n) return false;
-      const reserve = wallet?.kind === 'freighter' ? xlmToStroops('0.5') : 0n;
+      const reserve = feeReserveFor(wallet?.kind);
       return stroops + reserve > BigInt(balance.balanceStroops);
     } catch {
       return false;

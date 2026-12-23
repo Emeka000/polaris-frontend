@@ -44,7 +44,7 @@ export default function MarketDetailPage({ params }: { params: Promise<{ id: str
     ...liveQueryOptions,
   });
   const { data: ticker } = useQuery({
-    queryKey: ['ticker', 'xlm-usd'],
+    queryKey: qk.ticker(),
     queryFn: api.getXlmUsdPrice,
     refetchInterval: PRICE_POLL_MS,
     enabled: !!market,
