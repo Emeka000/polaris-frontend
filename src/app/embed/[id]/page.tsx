@@ -138,10 +138,11 @@ export default function EmbedMarketPage({ params }: { params: Promise<{ id: stri
     }
   }, [wallet]);
 
-  // polaris:resolved — fired once the embedded market resolves.
+  // polaris:resolved — fired once the embedded market resolves. WatchedMarket
+  // never reports 'resolved'; the terminal states are 'settled' and 'cancelled'.
   const wasResolved = useRef(false);
   useEffect(() => {
-    if (market && market.status === 'resolved' && !wasResolved.current) {
+    if (market && (market.status === 'settled' || market.status === 'cancelled') && !wasResolved.current) {
       wasResolved.current = true;
       postToHost('polaris:resolved');
     }
@@ -166,6 +167,8 @@ export default function EmbedMarketPage({ params }: { params: Promise<{ id: stri
   const isOpen = market.status === 'watching';
   const pos = position ? { yes: BigInt(position.yes), no: BigInt(position.no) } : null;
   const onChainStatus = (state?.status ?? null) as MarketStatus | null;
+  const hasPosition = !!pos && (pos.yes > 0n || pos.no > 0n);
+  const showResult = !isOpen && hasPosition && onChainStatus !== null && onChainStatus !== 'Open';
 
   async function handleTrade() {
     if (!state || !fee) return;
@@ -227,18 +230,14 @@ export default function EmbedMarketPage({ params }: { params: Promise<{ id: stri
 
           {/* #304: the successor link goes through ResultReveal's `nextRoundHref`;
               `WatchedMarket` has no `label`, so there is no separate notice. */}
-          {market.status === 'resolved' &&
-            pos &&
-            (pos.yes > 0n || pos.no > 0n) &&
-            onChainStatus &&
-            onChainStatus !== 'Open' && (
-              <ResultReveal
-                status={onChainStatus}
-                position={pos}
-                compact
-                nextRoundHref={nextRound ? `/embed/${nextRound.contractId}` : undefined}
-              />
-            )}
+          {showResult && pos && onChainStatus && (
+            <ResultReveal
+              compact
+              status={onChainStatus}
+              position={pos}
+              nextRoundHref={nextRound ? `/embed/${nextRound.contractId}` : undefined}
+            />
+          )}
 
           {isOpen && (
             <div className="space-y-2">

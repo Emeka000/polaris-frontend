@@ -140,7 +140,7 @@ export function formatDateTime(unixMs: number): string {
   });
 }
 
-/** `GABCDE…WXYZ`: `tail + 2` leading and `tail` trailing characters (6…4 by default). */
+/**`GABCDE…WXYZ`: `tail + 2` leading and `tail` trailing characters (6…4 by default). */
 export function shortAddress(address: string, tail = 4): string {
   if (address.length <= tail * 2 + 4) return address;
   return `${address.slice(0, tail + 2)}…${address.slice(-tail)}`;
