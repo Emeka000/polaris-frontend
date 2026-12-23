@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, type WatchedMarket } from '@/lib/api';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { centsToUsd, statusLabel } from '@/lib/format';
@@ -30,29 +30,24 @@ function statusTone(status: string): 'yes' | 'no' | 'warn' | 'neutral' {
  * for the null-vs-zero distinction.
  */
 function MarketRow({
-  contractId,
+  market,
   watched,
   onToggleWatch,
 }: {
-  contractId: string;
+  market: WatchedMarket;
   watched: boolean;
   onToggleWatch: () => void;
 }) {
-  const { data: market } = useQuery({
-    queryKey: qk.market.detail(contractId),
-    queryFn: () => api.getMarket(contractId),
-  });
+  const contractId = market.contractId;
   const { data: price } = useQuery({
     queryKey: qk.market.price(contractId),
     queryFn: () => api.getPrice(contractId),
-    enabled: market?.status === 'watching',
+    enabled: market.status === 'watching',
     refetchInterval: 15_000,
   });
 
-  const isOpen = market?.status === 'watching';
-  const countdown = useCountdown(isOpen ? market?.expiry : undefined);
-
-  if (!market) return null;
+  const isOpen = market.status === 'watching';
+  const countdown = useCountdown(isOpen ? market.expiry : undefined);
 
   const yesPct = price ? Math.round(price.yesBps / 100) : undefined;
   const noPct = price ? Math.round(price.noBps / 100) : undefined;
@@ -194,7 +189,7 @@ export default function AllMarketsPage() {
             {visible.map((m) => (
               <MarketRow
                 key={m.contractId}
-                contractId={m.contractId}
+                market={m}
                 watched={isWatched(m.contractId)}
                 onToggleWatch={() => toggle(m.contractId)}
               />
