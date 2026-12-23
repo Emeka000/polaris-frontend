@@ -12,7 +12,6 @@ import { OddsBar } from '@/components/odds-bar';
 import { AuthControls } from '@/components/auth-controls';
 import { ResultReveal } from '@/components/result-reveal';
 import {
-  centsToUsd,
   marketQuestion,
   statusLabel,
   stroopsToXlm,
@@ -226,14 +225,20 @@ export default function EmbedMarketPage({ params }: { params: Promise<{ id: stri
 
           {price && <OddsBar yesBps={price.yesBps} noBps={price.noBps} />}
 
-          {market.status === 'resolved' && state && (
-            <ResultReveal
-              market={market}
-              state={state}
-              position={pos}
-              onChainStatus={onChainStatus}
-            />
-          )}
+          {/* #304: the successor link goes through ResultReveal's `nextRoundHref`;
+              `WatchedMarket` has no `label`, so there is no separate notice. */}
+          {market.status === 'resolved' &&
+            pos &&
+            (pos.yes > 0n || pos.no > 0n) &&
+            onChainStatus &&
+            onChainStatus !== 'Open' && (
+              <ResultReveal
+                status={onChainStatus}
+                position={pos}
+                compact
+                nextRoundHref={nextRound ? `/embed/${nextRound.contractId}` : undefined}
+              />
+            )}
 
           {isOpen && (
             <div className="space-y-2">
@@ -310,12 +315,6 @@ export default function EmbedMarketPage({ params }: { params: Promise<{ id: stri
                 </p>
               )}
             </div>
-          )}
-
-          {nextRound && (
-            <p className="text-xs text-[var(--muted)]">
-              Next round opens {nextRound.label}
-            </p>
           )}
         </CardBody>
       </Card>

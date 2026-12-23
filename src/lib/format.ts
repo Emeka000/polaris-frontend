@@ -1,5 +1,11 @@
 const STROOPS_PER_XLM = 10_000_000n;
 
+const groupingFormatter = new Intl.NumberFormat(undefined, { useGrouping: true });
+
+function groupInteger(whole: bigint): string {
+  return groupingFormatter.format(whole);
+}
+
 /**
  * Native XLM (and this market's collateral/shares) use 7 decimal places.
  *
@@ -16,6 +22,17 @@ export function stroopsToXlm(stroops: string | bigint, fractionDigits = 2): stri
   // A tiny negative that rounds to zero at this precision prints as "0.00", not "-0.00".
   const isZero = whole === 0n && !/[1-9]/.test(fracStr);
   return `${negative && !isZero ? '-' : ''}${whole.toString()}.${fracStr}`;
+}
+
+/**
+ * Display-ready XLM amount with thousands separators, e.g. `1,234,567.50 XLM`.
+ * `stroopsToXlm` stays ungrouped so it can round-trip through inputs.
+ */
+export function formatXlm(stroops: string | bigint, fractionDigits = 2): string {
+  const plain = stroopsToXlm(stroops, fractionDigits);
+  const negative = plain.startsWith('-');
+  const [whole, frac] = (negative ? plain.slice(1) : plain).split('.');
+  return `${negative ? '-' : ''}${groupInteger(BigInt(whole))}.${frac} XLM`;
 }
 
 /**
@@ -39,11 +56,22 @@ export function xlmToStroops(xlm: string): bigint {
   return BigInt(whole || '0') * STROOPS_PER_XLM + BigInt(fracPadded || '0');
 }
 
-export function centsToUsd(cents: string | bigint): string {
-  const value = typeof cents === 'string' ? BigInt(cents) : cents;
-  const whole = value / 100n;
-  const frac = (value % 100n).toString().padStart(2, '0');
-  return `$${whole.toString()}.${frac}`;
+/** Exact (ungrouped) USD string; negatives print as `-$1.50`. Use `formatUsd` for display. */
+export function centsToUsd(cents: string | bigint | number): string {
+  const value = typeof cents === 'bigint' ? cents : BigInt(typeof cents === 'number' ? Math.trunc(cents) : cents);
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  const whole = abs / 100n;
+  const frac = (abs % 100n).toString().padStart(2, '0');
+  return `${negative ? '-' : ''}$${whole.toString()}.${frac}`;
+}
+
+/** Display-ready USD amount with thousands separators, e.g. `$1,234.50`. */
+export function formatUsd(cents: string | bigint | number): string {
+  const plain = centsToUsd(cents);
+  const negative = plain.startsWith('-');
+  const [whole, frac] = plain.slice(negative ? 2 : 1).split('.');
+  return `${negative ? '-' : ''}$${groupInteger(BigInt(whole))}.${frac}`;
 }
 
 export function marketQuestion(market: { strikePriceCents: string | bigint }): string {
@@ -77,13 +105,13 @@ export function formatStroops(
 ): string {
   const value = typeof stroops === 'string' ? BigInt(stroops) : stroops;
   if (currency === 'stroops') {
-    return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')} stroops`;
+    return `${groupInteger(value)} stroops`;
   }
   if (currency === 'usd' && xlmUsdCents != null && Number.isFinite(xlmUsdCents) && xlmUsdCents > 0) {
     const cents = (value * BigInt(Math.round(xlmUsdCents))) / STROOPS_PER_XLM;
-    return `≈ ${centsToUsd(cents)}`;
+    return `≈ ${formatUsd(cents)}`;
   }
-  return `${stroopsToXlm(value)} XLM`;
+  return formatXlm(value);
 }
 
 /**
