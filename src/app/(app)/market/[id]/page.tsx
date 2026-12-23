@@ -20,6 +20,7 @@ import {
 } from '@/lib/format';
 import { qk } from '@/lib/query-keys';
 import { useCountdown } from '@/lib/use-countdown';
+import { liveQueryOptions } from '@/lib/query-provider';
 
 export default function MarketDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const formatStroops = useFormatStroops();
@@ -33,14 +34,14 @@ export default function MarketDetailPage({ params }: { params: Promise<{ id: str
     queryKey: qk.market.detail(id),
     queryFn: () => api.getMarket(id),
     refetchInterval: (query) => (isPollableStatus(query.state.data?.status) ? RESOLUTION_POLL_MS : false),
-    refetchOnWindowFocus: true,
+    ...liveQueryOptions,
   });
   const { data: price } = useQuery({
     queryKey: qk.market.price(id),
     queryFn: () => api.getPrice(id),
     refetchInterval: PRICE_POLL_MS,
     enabled: market?.status === 'watching',
-    refetchOnWindowFocus: true,
+    ...liveQueryOptions,
   });
   const { data: ticker } = useQuery({
     queryKey: ['ticker', 'xlm-usd'],
@@ -52,14 +53,14 @@ export default function MarketDetailPage({ params }: { params: Promise<{ id: str
     queryKey: qk.market.state(id),
     queryFn: () => api.getMarketState(id),
     refetchInterval: isPollableStatus(market?.status) ? RESOLUTION_POLL_MS : false,
-    refetchOnWindowFocus: true,
+    ...liveQueryOptions,
   });
   const { data: fee } = useQuery({
     queryKey: qk.market.fee(id),
     queryFn: () => api.getFee(id),
     enabled: market?.status === 'watching',
     refetchInterval: PRICE_POLL_MS,
-    refetchOnWindowFocus: true,
+    ...liveQueryOptions,
   });
 
   const isOpen = market?.status === 'watching';
