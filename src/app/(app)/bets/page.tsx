@@ -10,7 +10,7 @@ import { Card, CardBody } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RedeemableBanner } from '@/components/redeemable-banner';
-import { centsToUsd, stroopsToXlm } from '@/lib/format';
+import { centsToUsd, marketQuestion, stroopsToXlm } from '@/lib/format';
 import { didWin, markToMarket, redeemableValue, type MarketStatus } from '@/lib/portfolio';
 import { qk } from '@/lib/query-keys';
 
