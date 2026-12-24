@@ -20,20 +20,39 @@ export default function AdminPerpetualsPage() {
     queryFn: api.listPerpetuals,
   });
 
-  const action = useMutation({
-    mutationFn: ({ kind, contractId }: { kind: PerpetualAction; contractId: string }) =>
-      kind === 'checkpoint'
-        ? api.triggerCheckpoint(adminKey, contractId)
-        : api.triggerTerminate(adminKey, contractId),
-    onSettled: async (_data, _error, { contractId }) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: qk.perpetuals.list() }),
-        queryClient.invalidateQueries({ queryKey: qk.perpetual.state(contractId) }),
-      ]);
-    },
-  });
+  async function recordCheckpoint(contractId: string) {
+    if (!adminKey) return;
+    const cents = Number(checkpointPrice);
+    if (!Number.isFinite(cents) || cents <= 0) {
+      setActionError('Enter a positive price in cents.');
+      return;
+    }
+    setBusyId(contractId);
+    setActionError(null);
+    try {
+      const result = await api.triggerCheckpoint(adminKey, contractId);
+      setLastCheckpoint((prev) => ({ ...prev, [contractId]: centsToUsd(result.lastPriceCents) }));
+      await queryClient.invalidateQueries({ queryKey: qk.perpetuals.list() });
+    } catch (err) {
+      setActionError(mutationErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
-  const busyId = action.isPending ? action.variables.contractId : null;
+  async function terminate(contractId: string) {
+    if (!adminKey) return;
+    setBusyId(contractId);
+    setActionError(null);
+    try {
+      await api.triggerTerminate(adminKey, contractId);
+      await queryClient.invalidateQueries({ queryKey: qk.perpetual.state(contractId) });
+    } catch (err) {
+      setActionError(mutationErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
