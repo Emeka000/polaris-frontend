@@ -1,126 +1,135 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, mutationErrorMessage } from '@/lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, mutationErrorMessage, type WatchedPerpetual } from '@/lib/api';
 import { useAdminKey } from '@/lib/admin-key-provider';
-import { Address } from '@/components/ui/address';
-import { Card, CardBody } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { centsToUsd, formatDateTime, statusLabel } from '@/lib/format';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody } from '@/components/ui/card';
+import { centsToUsd, shortAddress, statusLabel } from '@/lib/format';
 import { qk } from '@/lib/query-keys';
 
-/**
- * The last recorded checkpoint, read from the contract's on-chain state
- * rather than kept in component state, so it survives a reload or a
- * navigation away and back (#137). `lastPriceAt === '0'` means
- * `record_price_checkpoint` has never succeeded — same rule as
- * `perpetual/[id]/page.tsx`.
- */
-function LastCheckpoint({ contractId }: { contractId: string }) {
-  const { data: state } = useQuery({
-    queryKey: qk.perpetual.state(contractId),
-    queryFn: () => api.getPerpetualState(contractId),
-  });
-  if (!state || state.lastPriceAt === '0') return null;
-  return (
-    <div className="mt-1 text-xs text-[var(--muted)]">
-      Last checkpoint: {centsToUsd(state.lastPriceCents)} · {formatDateTime(Number(state.lastPriceAt) * 1000)}
-    </div>
-  );
-}
+type PerpetualAction = 'checkpoint' | 'terminate';
 
-/**
- * `polaris-perpetual`'s admin table — a separate page from `/admin/markets`
- * with `Checkpoint`/`Terminate` actions instead of Settle/Cancel (see
- * `polaris-oracle/README.md`'s "Perpetual markets" for why this stays its
- * own route rather than a merged list with a type badge). `Checkpoint`
- * is admin-triggered, not scheduled — nothing calls it automatically, and
- * it only succeeds if the backend has a real `price_oracle` bundle wired
- * in (`MOCK_REDSTONE_CONTRACT` configured, see that README section) —
- * otherwise it fails with a clear message, shown here like any other error.
- */
 export default function AdminPerpetualsPage() {
   const { adminKey } = useAdminKey();
   const queryClient = useQueryClient();
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  const { data: perpetuals, isLoading } = useQuery({
+  const { data: perpetuals, isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: qk.perpetuals.list(),
     queryFn: api.listPerpetuals,
   });
 
-  async function terminate(contractId: string) {
+  async function recordCheckpoint(contractId: string) {
+    if (!adminKey) return;
+    const cents = Number(checkpointPrice);
+    if (!Number.isFinite(cents) || cents <= 0) {
+      setActionError('Enter a positive price in cents.');
+      return;
+    }
     setBusyId(contractId);
-    setError(null);
+    setActionError(null);
     try {
-      await api.triggerTerminate(adminKey, contractId);
+      const result = await api.triggerCheckpoint(adminKey, contractId);
+      setLastCheckpoint((prev) => ({ ...prev, [contractId]: centsToUsd(result.lastPriceCents) }));
       await queryClient.invalidateQueries({ queryKey: qk.perpetuals.list() });
     } catch (err) {
-      setError(mutationErrorMessage(err));
+      setActionError(mutationErrorMessage(err));
     } finally {
       setBusyId(null);
     }
   }
 
-  async function checkpoint(contractId: string) {
+  async function terminate(contractId: string) {
+    if (!adminKey) return;
     setBusyId(contractId);
-    setError(null);
+    setActionError(null);
     try {
-      await api.triggerCheckpoint(adminKey, contractId);
+      await api.triggerTerminate(adminKey, contractId);
       await queryClient.invalidateQueries({ queryKey: qk.perpetual.state(contractId) });
     } catch (err) {
-      setError(mutationErrorMessage(err));
+      setActionError(mutationErrorMessage(err));
     } finally {
       setBusyId(null);
     }
   }
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">Perpetuals</h1>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Perpetuals</h1>
+        <Button variant="outline" onClick={() => void refetch()}>
+          Refresh
+        </Button>
+      </div>
 
-      {error && <p className="mb-4 text-sm text-[var(--no)] break-all">{error}</p>}
+      {isError && <p className="text-sm text-red-500">{mutationErrorMessage(loadError)}</p>}
+      {action.isError && <p className="text-sm text-red-500">{mutationErrorMessage(action.error)}</p>}
 
       <div className="space-y-3">
-        {isLoading && <p className="text-sm text-[var(--muted)]">Loading…</p>}
-        {perpetuals?.length === 0 && <p className="text-sm text-[var(--muted)]">No perpetuals yet.</p>}
+        {isLoading ? (
+          <p className="text-sm text-[var(--muted)]">Loading…</p>
+        ) : perpetuals?.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">No perpetuals found.</p>
+        ) : null}
         {perpetuals?.map((p) => (
-          <Card key={p.contractId}>
-            <CardBody className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <Address value={p.contractId} className="text-xs text-[var(--faint)]" />
-                <div className="text-sm font-semibold">XLM/USD perpetual</div>
-                {p.lastError && (
-                  <div className="mt-1 text-xs text-[var(--no)] max-w-md break-all">{p.lastError}</div>
-                )}
-                <LastCheckpoint contractId={p.contractId} />
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge>{statusLabel(p.status)}</Badge>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busyId === p.contractId || p.status !== 'watching'}
-                  onClick={() => checkpoint(p.contractId)}
-                >
-                  Checkpoint
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busyId === p.contractId || p.status !== 'watching'}
-                  onClick={() => terminate(p.contractId)}
-                >
-                  Terminate
-                </Button>
-              </div>
-            </CardBody>
-          </Card>
+          <PerpetualRow
+            key={p.contractId}
+            perpetual={p}
+            canAct={Boolean(adminKey)}
+            busy={busyId === p.contractId}
+            onAction={(kind) => action.mutate({ kind, contractId: p.contractId })}
+          />
         ))}
       </div>
     </div>
+  );
+}
+
+function PerpetualRow({
+  perpetual,
+  canAct,
+  busy,
+  onAction,
+}: {
+  perpetual: WatchedPerpetual;
+  canAct: boolean;
+  busy: boolean;
+  onAction: (kind: PerpetualAction) => void;
+}) {
+  const { data: state } = useQuery({
+    queryKey: qk.perpetual.state(perpetual.contractId),
+    queryFn: () => api.getPerpetualState(perpetual.contractId),
+  });
+
+  // Only a `watching` perpetual can be checkpointed or terminated; both controls
+  // go inert once it is `terminated`.
+  const isOpen = perpetual.status === 'watching';
+  const disabled = !canAct || busy || !isOpen;
+
+  return (
+    <Card>
+      <CardBody className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="font-mono text-xs text-[var(--faint)]">{shortAddress(perpetual.contractId)}</div>
+          <div className="text-sm font-semibold">XLM/USD perpetual</div>
+          {perpetual.lastError && (
+            <div className="mt-1 text-xs text-[var(--no)] max-w-md break-all">{perpetual.lastError}</div>
+          )}
+          {state && state.lastPriceAt !== '0' && (
+            <div className="mt-1 text-xs text-[var(--muted)]">Last checkpoint: {centsToUsd(state.lastPriceCents)}</div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge>{statusLabel(perpetual.status)}</Badge>
+          <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('checkpoint')}>
+            Checkpoint
+          </Button>
+          <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('terminate')}>
+            Terminate
+          </Button>
+        </div>
+      </CardBody>
+    </Card>
   );
 }

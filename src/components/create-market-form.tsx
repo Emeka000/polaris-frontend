@@ -11,10 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 /**
- * The create-market form, rendered at `/admin/create`. It sits under
- * `admin/layout.tsx`, whose gate has already accepted the admin key, so it
- * submits with the key from `AdminKeyProvider` instead of asking for it
- * again (#323).
+ * Rendered only inside `/admin/*` (AdminKeyProvider + AdminGate in
+ * admin/layout.tsx), so the admin key is already validated by the time this
+ * mounts — no key field here. The key comes from the gate's context.
  */
 export function CreateMarketForm() {
   const { adminKey } = useAdminKey();
@@ -75,7 +74,7 @@ export function CreateMarketForm() {
   });
 
   return (
-    <div className="max-w-lg">
+    <div className="mx-auto max-w-lg">
       <h1 className="mb-6 text-2xl font-bold">Create market</h1>
       <Card>
         <CardBody>

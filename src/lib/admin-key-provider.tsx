@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, isUnauthorized } from './api';
 import { qk } from './query-keys';
@@ -45,6 +45,7 @@ export function AdminKeyProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [adminKey, setAdminKeyState] = useState('');
   const [status, setStatus] = useState<AdminKeyStatus>('unset');
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     // sessionStorage is only readable client-side, and the server renders
@@ -100,15 +101,13 @@ export function AdminKeyProvider({ children }: { children: React.ReactNode }) {
   const lock = useCallback(() => {
     window.sessionStorage.removeItem(STORAGE_KEY);
     setAdminKeyState('');
-    setStatus('unset');
-    // removeQueries, not invalidateQueries: invalidating would refetch with
-    // the key we're discarding and keep the old data around meanwhile.
-    queryClient.removeQueries({ queryKey: qk.admin.all() });
+    // Drop cached admin data so the previous operator's figures aren't
+    // still in memory once the gate is back up.
+    queryClient.removeQueries({ queryKey: ['admin'] });
   }, [queryClient]);
 
-  const value = useMemo(
-    () => ({ adminKey, setAdminKey, status, lock }),
-    [adminKey, setAdminKey, status, lock],
+  return (
+    <AdminKeyContext.Provider value={{ adminKey, setAdminKey, status, lock }}>{children}</AdminKeyContext.Provider>
   );
 
   return <AdminKeyContext.Provider value={value}>{children}</AdminKeyContext.Provider>;

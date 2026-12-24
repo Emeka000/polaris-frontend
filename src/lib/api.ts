@@ -217,18 +217,35 @@ export interface OnChainMarket {
   initialLiquidity: string;
 }
 
-/** `polaris-perpetual` — continuous trading, no strike/expiry/settle; tracks a price feed for checkpoints. */
+export type WatchedPerpetualStatus = 'watching' | 'terminated';
+
 export interface WatchedPerpetual {
   contractId: string;
-  feedId: number;
-  status: 'watching' | 'terminating' | 'terminated' | 'pending';
+  status: WatchedPerpetualStatus;
   lastError?: string;
-  lastPriceCents?: string;
-  lastPriceAt?: number;
-  terminateTxHash?: string;
-  createdAt: number;
-  updatedAt: number;
 }
+
+/** `lastPriceAt === '0'` means no checkpoint has ever been recorded on-chain. */
+export interface OnChainPerpetual {
+  status: 'Open' | 'Terminated';
+  poolYes: string;
+  poolNo: string;
+  totalSupply: string;
+  lastPriceCents: string;
+  lastPriceAt: string;
+}
+
+/**
+ * Shared query options for live market data (price, pool state, fees, positions).
+ *
+ * These queries opt into `refetchOnWindowFocus` so that returning to the tab
+ * immediately refreshes stale reserves/odds instead of waiting for the next
+ * poll. React Query still respects `staleTime`, so a focus event only triggers
+ * a refetch when the cached data is actually stale — no refetch storm.
+ */
+export const liveMarketQueryOptions = {
+  refetchOnWindowFocus: true,
+} as const;
 
 export interface OnChainPerpetual {
   admin: string;
