@@ -5,7 +5,7 @@ import { api, messageFromApiError } from '@/lib/api';
 import { useAdminKey } from '@/lib/admin-key-provider';
 import { Card, CardBody } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { AdminQueryError } from '@/components/admin/admin-query-error';
 import { formatDateTime, shortAddress } from '@/lib/format';
 import type { SettlementCheck } from '@/lib/api';
 import { qk } from '@/lib/query-keys';
@@ -20,6 +20,11 @@ export default function AdminSettlementChecksPage() {
     refetchInterval: 30_000,
   });
 
+  // A failed background refetch keeps showing the last good data.
+  if (error && !data && !isLoading) {
+    return <AdminQueryError error={error} onRetry={() => void refetch()} />;
+  }
+
   return (
     <div>
       <h1 className="mb-2 text-2xl font-bold">Fraud &amp; Trust</h1>
@@ -28,16 +33,9 @@ export default function AdminSettlementChecksPage() {
         — not just the failures.
       </p>
 
-      {error && !data && !isLoading ? (
-        <div role="alert" className="space-y-3">
-          <p className="text-sm text-[var(--no)] break-all">{messageFromApiError(error)}</p>
-          <Button size="sm" variant="outline" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        </div>
-      ) : isLoading ? (
+      {isLoading || !data ? (
         <p className="text-sm text-[var(--muted)]">Loading…</p>
-      ) : !data || data.checks.length === 0 ? (
+      ) : data.checks.length === 0 ? (
         <Card>
           <CardBody>
             <p className="text-sm font-semibold">No checks recorded — this is expected here, not a bug.</p>
