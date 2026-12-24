@@ -15,7 +15,7 @@ import { ResultReveal } from '@/components/result-reveal';
 import { stroopsToXlm, xlmToStroops, shortAddress, isPollableStatus, isTradable, RESOLUTION_POLL_MS } from '@/lib/format';
 import { useCountdown } from '@/lib/use-countdown';
 import { redeemableValue, type MarketStatus } from '@/lib/portfolio';
-import { estimateBuyOut, withSlippageTolerance } from '@/lib/amm';
+import { estimateBuyOut, exceedsPoolDepth, maxPoolDepthCollateral, withSlippageTolerance } from '@/lib/amm';
 import { useNextRound } from '@/lib/use-next-round';
 import { isValidRolloverPredecessor } from '@/lib/rollover';
 import { feeReserveFor } from '@/lib/wallet-reserve';
@@ -189,6 +189,18 @@ export function TradeCard({
     amountStroops > 0n &&
     amountStroops + feeReserveFor(wallet?.kind) > balanceStroops;
 
+  // Pool-depth preflight: the contract reverts any buy whose bonus shares
+  // reach half the output reserve, so disable Buy and show the largest
+  // accepted amount for this pool instead of letting the user sign a revert.
+  const poolDepthMaxStroops = useMemo(() => {
+    if (!state || !fee || amountStroops <= 0n) return null;
+    const poolYes = BigInt(state.poolYes);
+    const poolNo = BigInt(state.poolNo);
+    if (!exceedsPoolDepth(side, amountStroops, poolYes, poolNo, fee.feeBps)) return null;
+    return maxPoolDepthCollateral(side, poolYes, poolNo, fee.feeBps);
+  }, [amountStroops, side, state, fee]);
+  const exceedsDepth = poolDepthMaxStroops !== null;
+
   if (!market) {
     return (
       <Card className={className}>
@@ -213,7 +225,7 @@ export function TradeCard({
   async function handleTrade() {
     if (!state || !fee) return;
     // Never open a signing prompt for an amount the wallet can't cover.
-    if (insufficientBalance) return;
+    if (insufficientBalance || exceedsDepth) return;
     setTxError(null);
     setTxResult(null);
     setTxCancelled(false);
@@ -336,11 +348,17 @@ export function TradeCard({
               )}
             </div>
 
+            {exceedsDepth && poolDepthMaxStroops !== null && (
+              <p className="text-xs text-[var(--no)]">
+                Max for this pool is ~{stroopsToXlm(poolDepthMaxStroops.toString())} XLM
+              </p>
+            )}
+
             <Button
               className="w-full"
               variant={side === 'Yes' ? 'yes' : 'no'}
               onClick={handleTrade}
-              disabled={busy || connecting || !state || !fee || !payoutPreview || insufficientBalance}
+              disabled={busy || connecting || !state || !fee || !payoutPreview || exceedsDepth}
             >
               {connecting
                 ? 'Confirm in Freighter…'
