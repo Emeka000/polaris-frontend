@@ -180,20 +180,35 @@ describe('WalletProvider actions', () => {
     expect(ctx.error).toBeNull();
   });
 
-  it('logout clears wallet, step and error and ends the email session', async () => {
-    // Restore an email wallet first, so logout takes the email branch.
+  it('freighter logout clears the wallet locally, sets the signed-out flag and does not restore on remount', async () => {
+    vi.mocked(getConnectedAddress).mockResolvedValue('GFREIGHTER' as never);
+    await mount();
+    await flush();
+    expect(ctx.wallet).toEqual({ kind: 'freighter', address: 'GFREIGHTER' });
+    await act(async () => ctx.logout());
+    expect(api.emailLogout).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('polaris.signedOut')).toBe('1');
+    expect(ctx.wallet).toBeNull();
+    cleanup();
+    await mount();
+    await flush();
+    expect(ctx.wallet).toBeNull();
+  });
+
+  it('email logout calls the backend, and a rejection keeps the user signed in with a retryable error', async () => {
     vi.mocked(api.getEmailSession).mockResolvedValue({ address: 'GEMAIL' } as never);
-    vi.mocked(api.requestEmailCode).mockRejectedValue(new Error('rate limited'));
-    await mountRestored();
+    vi.mocked(api.emailLogout).mockRejectedValueOnce(new Error('network down'));
+    await mount();
+    await flush();
     expect(ctx.wallet).toEqual({ kind: 'email', address: 'GEMAIL' });
-    await act(async () => {
-      await ctx.requestEmailCode('a@b.co');
-    });
-    expect(ctx.error).toBe('rate limited');
     await act(async () => ctx.logout());
     expect(api.emailLogout).toHaveBeenCalledTimes(1);
+    expect(ctx.wallet).toEqual({ kind: 'email', address: 'GEMAIL' });
+    expect(ctx.error).toBe("Couldn't sign out — try again");
+    expect(window.localStorage.getItem('polaris.signedOut')).toBeNull();
+    await act(async () => ctx.logout());
+    expect(api.emailLogout).toHaveBeenCalledTimes(2);
     expect(ctx.wallet).toBeNull();
-    expect(ctx.emailStep).toBe('idle');
     expect(ctx.error).toBeNull();
   });
 
