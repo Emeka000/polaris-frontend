@@ -8,8 +8,12 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
-  const { status } = useAdminKey();
-
+  const { adminKey, setAdminKey, status } = useAdminKey();
+  // A local draft, submitted explicitly, rather than binding the input
+  // straight to `adminKey`: the provider's probe effect fires on every
+  // `adminKey` change, so binding directly would fire one request per
+  // keystroke while typing instead of once on submit.
+  const [draft, setDraft] = useState('');
   const rejected = status === 'invalid' && !!adminKey;
 
   if (status === 'valid') {
@@ -80,12 +84,16 @@ function KeyGate() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="x-admin-key"
+              aria-invalid={rejected || undefined}
+              aria-describedby={rejected ? 'admin-key-error' : undefined}
             />
             <Button type="submit" className="w-full" disabled={!draft || status === 'checking'}>
               {status === 'checking' ? 'Checking…' : 'Continue'}
             </Button>
             {rejected && (
-              <p id="admin-key-error" role="alert" className="text-sm text-[var(--no)]">That key was rejected.</p>
+              <p id="admin-key-error" role="alert" className="text-sm text-[var(--no)]">
+                That key was rejected.
+              </p>
             )}
           </form>
           <p className="mt-4 text-xs text-[var(--faint)]">
