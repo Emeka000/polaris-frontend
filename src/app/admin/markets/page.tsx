@@ -2,14 +2,14 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, messageFromApiError, mutationErrorMessage, type WatchedMarket } from '@/lib/api';
-import { useAdminKey } from '@/lib/admin-key-provider';
-import { Card, CardBody } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { api, mutationErrorMessage, type WatchedMarket } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
-import { centsToUsd, shortAddress } from '@/lib/format';
+import { centsToUsd, shortAddress, statusLabel } from '@/lib/format';
 import { qk } from '@/lib/query-keys';
+import { useAdminKey } from '@/lib/use-admin-key';
 
 type FilterKey = 'attention' | 'open' | 'closed' | 'all';
 
@@ -36,8 +36,8 @@ const FILTERS: { key: FilterKey; label: string; match: (market: WatchedMarket) =
 export default function AdminMarketsPage() {
   const { adminKey } = useAdminKey();
   const queryClient = useQueryClient();
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<FilterKey>('attention');
 
@@ -111,7 +111,9 @@ export default function AdminMarketsPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge tone={m.lastError ? 'no' : m.status === 'pending' ? 'warn' : 'neutral'}>{m.status}</Badge>
+                  <Badge tone={m.lastError ? 'no' : m.status === 'pending' ? 'warn' : 'neutral'}>
+                    {statusLabel(m.status)}
+                  </Badge>
                   <Button
                     size="sm"
                     variant="outline"
